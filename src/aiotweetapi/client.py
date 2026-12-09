@@ -18,6 +18,23 @@ from .errors import (
     raise_for_error_response,
 )
 from .models.common import RateLimitInfo
+from .resources import (
+    AccountResource,
+    AuthResource,
+    BaseResource,
+    CommunityResource,
+    ExploreResource,
+    InteractionResource,
+    ListResource,
+    PostResource,
+    ProfileResource,
+    SpaceResource,
+    TrendsResource,
+    TweetResource,
+    UnencryptedDMResource,
+    UserResource,
+    XChatResource,
+)
 
 
 def _resolve_timeout(
@@ -97,6 +114,39 @@ class AsyncTweetAPI:
             http_client
             if http_client is not None
             else httpx2.AsyncClient(base_url=self._base_url, timeout=self._timeout)
+        )
+
+        self.user = UserResource(self)
+        self.tweet = TweetResource(self)
+        self.post = PostResource(self)
+        self.interaction = InteractionResource(self)
+        self.list = ListResource(self)
+        self.profile = ProfileResource(self)
+        self.community = CommunityResource(self)
+        self.space = SpaceResource(self)
+        self.explore = ExploreResource(self)
+        self.trends = TrendsResource(self)
+        self.auth = AuthResource(self)
+        self.xchat = XChatResource(self)
+        self.dm = UnencryptedDMResource(self)
+        self.account = AccountResource(self)
+
+    def _resources(self) -> tuple[BaseResource, ...]:
+        return (
+            self.user,
+            self.tweet,
+            self.post,
+            self.interaction,
+            self.list,
+            self.profile,
+            self.community,
+            self.space,
+            self.explore,
+            self.trends,
+            self.auth,
+            self.xchat,
+            self.dm,
+            self.account,
         )
 
     def __repr__(self) -> str:
