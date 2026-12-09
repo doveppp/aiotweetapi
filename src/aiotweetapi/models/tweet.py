@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import Field, field_validator
+from pydantic import Field, ValidationError, field_validator
 
 from .common import DataResponse, PageResponse, Pagination, TweetAPIModel
 from .user import User
@@ -215,6 +215,7 @@ class TweetDetailsData(TweetAPIModel):
     tweet: Tweet | None = None
     ancestors: list[Tweet] = Field(default_factory=list)
     replies: list[Tweet] = Field(default_factory=list)
+    next_cursor: str | None = None
 
 
 class TweetDetailsResponse(DataResponse[TweetDetailsData]):
@@ -242,9 +243,14 @@ def _coerce_search_item(item: Any) -> Tweet | User | dict[str, Any]:
         return item
     if not isinstance(item, dict):
         return {"value": item}
-    if any(k in item for k in ("text", "fullText", "full_text", "author", "conversationId")):
-        return Tweet.model_validate(item)
-    if any(
+    if "id" in item and any(
+        k in item for k in ("text", "fullText", "full_text", "author", "conversationId")
+    ):
+        try:
+            return Tweet.model_validate(item)
+        except ValidationError:
+            return item
+    if "id" in item and any(
         k in item
         for k in (
             "username",
@@ -254,7 +260,10 @@ def _coerce_search_item(item: Any) -> Tweet | User | dict[str, Any]:
             "following_count",
         )
     ):
-        return User.model_validate(item)
+        try:
+            return User.model_validate(item)
+        except ValidationError:
+            return item
     return item
 
 
@@ -285,6 +294,10 @@ class UploadMediaData(TweetAPIModel):
     media_key: str | None = None
     type: str | None = None
     size: int | None = None
+    state: str | None = None
+    progress_percent: int | None = None
+    check_after_secs: int | None = None
+    expires_after_secs: int | None = None
 
 
 class UploadMediaResponse(DataResponse[UploadMediaData]):

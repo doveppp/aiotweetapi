@@ -168,12 +168,118 @@ async def test_read_retry_rate_limit_headers_and_media_timeout(
         assert seen_timeouts[-1]["read"] == 120.0
 
 
+async def test_retry_matrix_read_and_write_edge_cases(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sleeps: list[float] = []
+
+    async def fake_sleep(delay: float) -> None:
+        sleeps.append(delay)
+
+    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+
+    # 1) Write POST 429 WITHOUT Retry-After -> must NOT retry
+    calls = 0
+
+    def post_429_no_header(_req: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        return httpx2.Response(429, json={"statusCode": 429, "message": "limit"})
+
+    async with AsyncTweetAPI(
+        "test-key",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(post_429_no_header)),
+    ) as client:
+        with pytest.raises(RateLimitError):
+            await client._post("/tw-v2/interaction/create-post", {"text": "hi"}, read=False)
+    assert calls == 1
+
+    # 2) Write POST 503 WITH Retry-After -> MUST retry
+    calls = 0
+
+    def post_503_with_header(_req: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx2.Response(
+                503,
+                json={"statusCode": 503, "message": "busy"},
+                headers={"Retry-After": "0"},
+            )
+        return httpx2.Response(200, json={"ok": True})
+
+    async with AsyncTweetAPI(
+        "test-key",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(post_503_with_header)),
+    ) as client:
+        res = await client._post("/tw-v2/interaction/create-post", {"text": "hi"}, read=False)
+        assert res == {"ok": True}
+    assert calls == 2
+    assert sleeps == [0.0]
+
+    # 3) Write POST 503 PROXY_ERROR even WITH Retry-After -> must NOT retry
+    calls = 0
+
+    def post_503_proxy_error(_req: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        return httpx2.Response(
+            503,
+            json={"statusCode": 503, "message": "proxy down", "code": "PROXY_ERROR"},
+            headers={"Retry-After": "2"},
+        )
+
+    async with AsyncTweetAPI(
+        "test-key",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(post_503_proxy_error)),
+    ) as client:
+        with pytest.raises(ServerError):
+            await client._post("/tw-v2/interaction/create-post", {"text": "hi"}, read=False)
+    assert calls == 1
+
+    # 4) GET 429 WITHOUT Retry-After -> uses exponential backoff (~1.0s), NOT synthetic 60s
+    sleeps.clear()
+    calls = 0
+
+    def get_429_no_header(_req: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx2.Response(429, json={"statusCode": 429, "message": "limit"})
+        return httpx2.Response(200, json={"ok": True})
+
+    async with AsyncTweetAPI(
+        "test-key",
+        initial_retry_delay=1.0,
+        max_retry_delay=30.0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(get_429_no_header)),
+    ) as client:
+        await client._get("/tw-v2/user/by-username", {"username": "x"})
+    assert calls == 2
+    assert len(sleeps) == 1
+    assert 1.0 <= sleeps[0] <= 1.25
+
+    # 5) GET NetworkError exhausts max_retries
+    calls = 0
+
+    def always_timeout(req: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        raise httpx2.ReadTimeout("timed out", request=req)
+
+    async with AsyncTweetAPI(
+        "test-key",
+        max_retries=2,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(always_timeout)),
+    ) as client:
+        with pytest.raises(NetworkError):
+            await client._get("/tw-v2/user/by-username", {"username": "x"})
+    assert calls == 3
+
+
 def test_base_resource_helpers() -> None:
     assert join_csv("a,b") == "a,b"
     assert join_csv(["a", "b", "c"]) == "a,b,c"
     assert dump_input(None) is None
     assert dump_input({"mediaId": "1"}) == {"mediaId": "1"}
-    assert dump_input(TweetMediaInput(media_id="2", alt_text="hi")) == {
-        "mediaId": "2",
-        "altText": "hi",
-    }
+    assert dump_input(TweetMediaInput(media_id="2")) == {"media_id": "2"}

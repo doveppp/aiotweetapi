@@ -91,6 +91,7 @@
       assert exc_info.value.code == ErrorCode.RATE_LIMITED
       assert exc_info.value.retry_after == 12
 
+
   def test_nested_error_envelope_and_status_classes():
       # 400/422 -> ValidationError, 401 -> AuthenticationError, 403 -> ForbiddenError,
       # 404 -> NotFoundError, 502 with PROXY_ERROR -> ServerError, non-JSON -> fallback message
@@ -152,29 +153,36 @@
 - [ ] **Step 1: Write failing tests in `tests/test_models.py`**
   ```python
   def test_camel_to_snake_and_extra_allow():
-      user = User.model_validate({
-          "id": "44196397",
-          "username": "elonmusk",
-          "followerCount": 200000000,
-          "futureUpstreamField": {"nested": True},
-      })
+      user = User.model_validate(
+          {
+              "id": "44196397",
+              "username": "elonmusk",
+              "followerCount": 200000000,
+              "futureUpstreamField": {"nested": True},
+          }
+      )
       assert user.follower_count == 200000000
       assert user.model_extra == {"futureUpstreamField": {"nested": True}}
 
+
   def test_search_response_polymorphic_and_tweet_lookup_null_slots():
-      search = SearchResponse.model_validate({
-          "data": [
-              {"id": "1", "text": "hello", "author": {"id": "2", "username": "a"}},
-              {"id": "3", "username": "bob", "followerCount": 10},
-              {"unexpectedShape": 42},
-          ],
-          "pagination": {"nextCursor": "c2", "prevCursor": None},
-      })
+      search = SearchResponse.model_validate(
+          {
+              "data": [
+                  {"id": "1", "text": "hello", "author": {"id": "2", "username": "a"}},
+                  {"id": "3", "username": "bob", "followerCount": 10},
+                  {"unexpectedShape": 42},
+              ],
+              "pagination": {"nextCursor": "c2", "prevCursor": None},
+          }
+      )
       assert isinstance(search.data[0], Tweet)
       assert isinstance(search.data[1], User)
       assert isinstance(search.data[2], dict)
 
-      lookup = TweetLookupResponse.model_validate({"data": {"tweets": [None, {"id": "9", "text": "ok"}]}})
+      lookup = TweetLookupResponse.model_validate(
+          {"data": {"tweets": [None, {"id": "9", "text": "ok"}]}}
+      )
       assert lookup.data.tweets[0] is None
       assert isinstance(lookup.data.tweets[1], Tweet)
   ```
@@ -223,6 +231,7 @@
       # Injected http_client is NOT closed on `async with` exit; owned client IS closed.
       ...
 
+
   async def test_write_post_does_not_retry_on_network_or_500_but_retries_429_with_retry_after():
       # POST with read=False:
       # 1) NetworkError -> raises immediately (1 attempt)
@@ -230,6 +239,7 @@
       # 3) HTTP 429 with Retry-After: "0" / "1" -> retries and succeeds
       # 4) HTTP 429 with code="QUOTA_EXHAUSTED" -> raises immediately (1 attempt)
       ...
+
 
   async def test_read_retry_backoff_rate_limit_info_and_media_timeout():
       # GET retries on 500/NetworkError up to max_retries;
@@ -276,12 +286,14 @@
       # Page 2: data=[], nextCursor="c2" -> stops (total 2 fetches)
       ...
 
+
   async def test_empty_page_recovers_and_resets_counter():
       # Page 1: data=[], nextCursor="c1" -> retries
       # Page 2: data=[item1], nextCursor="c2" -> resets consecutive_empty=0
       # Page 3: data=[], nextCursor="c3" -> retries again!
       # Page 4: data=[item2], nextCursor=None -> yields [item1, item2]
       ...
+
 
   async def test_max_empty_pages_zero_and_stuck_cursor_guard_and_all_envelopes():
       # 1) max_empty_pages=0 stops on first empty page

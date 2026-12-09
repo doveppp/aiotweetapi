@@ -28,7 +28,7 @@ class DmConversationResponse(TweetAPIModel):
 
     messages: list[dict[str, Any]] = Field(default_factory=list)
     users: list[dict[str, Any]] = Field(default_factory=list)
-    conversation_info: dict[str, Any] = Field(default_factory=dict)
+    conversation_info: dict[str, Any] | None = None
     cursor: str | None = None
     has_more: bool = False
 

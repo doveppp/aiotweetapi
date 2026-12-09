@@ -12,7 +12,6 @@ import httpx2
 from .errors import (
     NON_RETRYABLE_CODES,
     NetworkError,
-    RateLimitError,
     TweetAPIError,
     parse_retry_after,
     raise_for_error_response,
@@ -219,14 +218,12 @@ class AsyncTweetAPI:
 
     def _calculate_retry_delay(self, error: TweetAPIError | None, attempt: int) -> float:
         retry_after: int | float | None = None
-        if isinstance(error, RateLimitError):
-            retry_after = error.retry_after
-        elif error is not None and error.details:
+        if error is not None and error.details:
             val = error.details.get("retryAfter")
-            if isinstance(val, (int, float)):
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
                 retry_after = val
 
-        if retry_after is not None and retry_after > 0:
+        if retry_after is not None and retry_after >= 0:
             return min(float(retry_after), self._max_retry_delay)
 
         base = self._initial_retry_delay * (self._backoff_multiplier**attempt)

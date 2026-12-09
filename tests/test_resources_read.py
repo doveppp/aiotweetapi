@@ -85,7 +85,15 @@ async def test_explore_trends_space_account_endpoints() -> None:
             )
         if path == "/tw-v2/trends":
             return httpx2.Response(
-                200, json={"data": [{"name": "#Python", "query": "Python", "promoted": False}]}
+                200,
+                json={
+                    "data": {
+                        "location": {"woeid": 1, "name": "Worldwide"},
+                        "asOf": None,
+                        "createdAt": "2026-01-01T00:00:00Z",
+                        "trends": [{"name": "#Python", "query": "Python", "promoted": False}],
+                    }
+                },
             )
         if path == "/tw-v2/trends/locations":
             return httpx2.Response(
@@ -115,7 +123,8 @@ async def test_explore_trends_space_account_endpoints() -> None:
         s = await ExploreResource(client).search(query="python", type="Top")
         assert len(s.data) == 1
         t = await TrendsResource(client).get(woeid=1)
-        assert t.data[0].name == "#Python"
+        assert t.data.location.woeid == 1
+        assert t.data.trends[0].name == "#Python"
         locs = await TrendsResource(client).get_locations()
         assert locs.data[0].woeid == 1
         sp = await SpaceResource(client).get_by_id(space_id="sp1")

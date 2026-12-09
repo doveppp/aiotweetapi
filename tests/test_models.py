@@ -1,14 +1,21 @@
 from __future__ import annotations
 
 from aiotweetapi.models import (
+    CommunityMember,
+    DmConversationResponse,
     DmInboxResponse,
+    DmMediaInput,
     FlexibleDataResponse,
     PollInput,
+    ProfileMediaInput,
     SearchResponse,
+    TrendsResponse,
     Tweet,
     TweetDetailsResponse,
     TweetLookupResponse,
     TweetMediaInput,
+    UploadMediaInput,
+    UploadMediaResponse,
     User,
 )
 
@@ -71,8 +78,88 @@ def test_request_inputs_dump_camel_case_exclude_none() -> None:
         "choices": ["Yes", "No"],
         "durationMinutes": 60,
     }
-    media = TweetMediaInput(media_id="123456", alt_text="photo")
-    assert media.model_dump(by_alias=True, exclude_none=True) == {
-        "mediaId": "123456",
-        "altText": "photo",
+    media = TweetMediaInput(media_id="123456")
+    assert media.model_dump(by_alias=True, exclude_none=True) == {"media_id": "123456"}
+
+    up = UploadMediaInput(url="https://example.com/a.jpg", type="image/jpeg")
+    assert up.model_dump(by_alias=True, exclude_none=True) == {
+        "url": "https://example.com/a.jpg",
+        "type": "image/jpeg",
     }
+
+    prof = ProfileMediaInput(data="YWJj", type="image/png")
+    assert prof.model_dump(by_alias=True, exclude_none=True) == {
+        "data": "YWJj",
+        "type": "image/png",
+    }
+
+    dm_m = DmMediaInput(url="https://example.com/a.jpg", type="image/jpeg")
+    assert dm_m.model_dump(by_alias=True, exclude_none=True) == {
+        "url": "https://example.com/a.jpg",
+        "type": "image/jpeg",
+    }
+
+
+def test_trends_response_and_nullable_open_fields() -> None:
+    trends = TrendsResponse.model_validate(
+        {
+            "data": {
+                "location": {"woeid": 1, "name": "Worldwide"},
+                "asOf": None,
+                "createdAt": "2026-01-01T00:00:00Z",
+                "trends": [{"name": "#Python", "query": "Python", "promoted": False}],
+            }
+        }
+    )
+    assert trends.data.location.woeid == 1
+    assert trends.data.trends[0].name == "#Python"
+
+    dm_conv = DmConversationResponse.model_validate(
+        {"messages": [], "users": [], "conversationInfo": None, "cursor": None, "hasMore": False}
+    )
+    assert dm_conv.conversation_info is None
+
+    cm = CommunityMember.model_validate({"user": None, "role": "member"})
+    assert cm.user is None
+
+    details = TweetDetailsResponse.model_validate(
+        {
+            "data": {
+                "tweet": None,
+                "ancestors": [],
+                "replies": [],
+                "nextCursor": "c_next",
+            }
+        }
+    )
+    assert details.data.next_cursor == "c_next"
+
+    up_resp = UploadMediaResponse.model_validate(
+        {
+            "data": {
+                "mediaId": "99",
+                "mediaKey": "3_99",
+                "type": "image",
+                "size": 1024,
+                "state": "succeeded",
+                "progressPercent": 100,
+                "checkAfterSecs": None,
+                "expiresAfterSecs": 86400,
+            }
+        }
+    )
+    assert up_resp.data.state == "succeeded"
+    assert up_resp.data.progress_percent == 100
+
+
+def test_search_response_malformed_tweet_like_dict_falls_back() -> None:
+    search = SearchResponse.model_validate(
+        {
+            "data": [
+                {"text": "missing id field"},
+                {"username": "missing_id_user"},
+            ],
+            "pagination": {"nextCursor": None, "prevCursor": None},
+        }
+    )
+    assert search.data == [{"text": "missing id field"}, {"username": "missing_id_user"}]

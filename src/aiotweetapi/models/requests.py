@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from pydantic import Field
+
 from .common import TweetAPIModel
 
 
@@ -24,12 +26,10 @@ class ReplyOptionInput(TweetAPIModel):
 class TweetMediaInput(TweetAPIModel):
     """Media reference attached to a tweet or community post."""
 
-    media_id: str | None = None
-    alt_text: str | None = None
-    tagged_users: list[str] | None = None
+    media_id: str | None = Field(default=None, alias="media_id")
     url: str | None = None
     data: str | None = None
-    mime_type: str | None = None
+    type: str | None = None
 
 
 class UploadMediaInput(TweetAPIModel):
@@ -37,9 +37,7 @@ class UploadMediaInput(TweetAPIModel):
 
     url: str | None = None
     data: str | None = None
-    mime_type: str | None = None
-    media_category: str | None = None
-    alt_text: str | None = None
+    type: str | None = None
 
 
 class ProfileMediaInput(TweetAPIModel):
@@ -47,17 +45,15 @@ class ProfileMediaInput(TweetAPIModel):
 
     url: str | None = None
     data: str | None = None
-    mime_type: str | None = None
+    type: str | None = None
 
 
 class DmMediaInput(TweetAPIModel):
     """Media attachment for legacy DM sending."""
 
-    media_id: str | None = None
     url: str | None = None
     data: str | None = None
-    mime_type: str | None = None
-    alt_text: str | None = None
+    type: str | None = None
 
 
 InputPayload = TweetAPIModel | dict[str, Any]

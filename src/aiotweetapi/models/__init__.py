@@ -41,7 +41,14 @@ from .requests import (
     UploadMediaInput,
 )
 from .space import Space, SpaceResponse, SpaceStreamData, SpaceStreamResponse
-from .trends import Trend, TrendLocation, TrendLocationsResponse, TrendsResponse
+from .trends import (
+    Trend,
+    TrendLocation,
+    TrendLocationsResponse,
+    TrendsData,
+    TrendsLocationSummary,
+    TrendsResponse,
+)
 from .tweet import (
     Article,
     Card,
@@ -146,6 +153,8 @@ __all__ = [
     "Trend",
     "TrendLocation",
     "TrendLocationsResponse",
+    "TrendsData",
+    "TrendsLocationSummary",
     "TrendsResponse",
     "Tweet",
     "TweetAPIModel",

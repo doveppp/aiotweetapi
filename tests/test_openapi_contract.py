@@ -32,3 +32,22 @@ def test_all_116_openapi_endpoints_and_required_query_params_are_covered() -> No
     assert set(registered_ops) == set(expected_ops)
     for key, expected_req in expected_ops.items():
         assert registered_ops[key] == expected_req, f"Mismatch for {key}"
+
+    # Verify every registered resource has async methods matching its ENDPOINT_SPECS count
+    import inspect
+
+    for resource in client._resources():
+        async_methods = [
+            name
+            for name, fn in inspect.getmembers(resource, predicate=inspect.iscoroutinefunction)
+            if not name.startswith("_")
+        ]
+        assert len(async_methods) >= len(resource.ENDPOINT_SPECS), (
+            f"{type(resource).__name__} has fewer async methods than ENDPOINT_SPECS"
+        )
+
+    # Cross-check representative OpenAPI schemas against SDK models
+    schemas = spec["components"]["schemas"]
+    assert "trends" in schemas["TrendsResponse"]["properties"]["data"]["properties"]
+    assert "media_id" in schemas["TweetMediaInput"]["oneOf"][0]["properties"]
+    assert schemas["SendDmRequest"]["properties"]["media"]["type"] == "array"

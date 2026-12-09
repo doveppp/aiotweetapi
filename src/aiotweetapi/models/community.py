@@ -45,7 +45,7 @@ class Community(TweetAPIModel):
 class CommunityMember(TweetAPIModel):
     """Community member entry."""
 
-    user: User
+    user: User | None = None
     role: str
     joined_at: str | None = None
     invited_by: User | None = None

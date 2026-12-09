@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from pydantic import Field
+
 from .common import DataResponse, TweetAPIModel
 
 
@@ -28,8 +30,24 @@ class TrendLocation(TweetAPIModel):
     parent_id: int | None = None
 
 
-class TrendsResponse(DataResponse[list[Trend]]):
-    """Trends list response."""
+class TrendsLocationSummary(TweetAPIModel):
+    """Location summary embedded in ``TrendsData``."""
+
+    woeid: int
+    name: str
+
+
+class TrendsData(TweetAPIModel):
+    """Payload returned by ``GET /tw-v2/trends``."""
+
+    location: TrendsLocationSummary
+    as_of: str | None = None
+    created_at: str | None = None
+    trends: list[Trend] = Field(default_factory=list)
+
+
+class TrendsResponse(DataResponse[TrendsData]):
+    """Trends response envelope."""
 
 
 class TrendLocationsResponse(DataResponse[list[TrendLocation]]):

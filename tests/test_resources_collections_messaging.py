@@ -136,7 +136,7 @@ async def test_dm_and_xchat_resources() -> None:
             conversation_id="c1",
             text="pic",
             proxy="http://p:8080",
-            media=DmMediaInput(media_id="m9"),
+            media=DmMediaInput(url="https://example.com/a.jpg", type="image/jpeg"),
         )
         conv = await dm.get_conversation(auth_token="tok", conversation_id="c1")
         assert conv.has_more is False
@@ -149,4 +149,5 @@ async def test_dm_and_xchat_resources() -> None:
     assert recorded[0][2]["recipientIds"] == "1,2"
     assert recorded[1][4] == 30.0
     assert recorded[2][4] == 120.0
+    assert recorded[2][3]["media"] == [{"url": "https://example.com/a.jpg", "type": "image/jpeg"}]
     assert recorded[4][3]["userIds"] == ["2", "3"]

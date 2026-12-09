@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 from ..models.common import ActionResponse
 from ..models.dm import (
@@ -39,8 +40,15 @@ class UnencryptedDMResource(BaseResource):
         text: str,
         proxy: str,
         request_id: str | None = None,
-        media: InputPayload | None = None,
+        media: InputPayload | Sequence[InputPayload] | None = None,
     ) -> DmSendResponse:
+        media_payload: list[dict[str, Any] | None] | None = None
+        if media is not None:
+            if isinstance(media, Sequence) and not isinstance(media, (str, bytes)):
+                media_payload = [dump_input(m) for m in media]
+            else:
+                media_payload = [dump_input(media)]
+
         raw = await self._client._post(
             "/tw-v2/interaction/send-dm",
             {
@@ -49,7 +57,7 @@ class UnencryptedDMResource(BaseResource):
                 "text": text,
                 "proxy": proxy,
                 "requestId": request_id,
-                "media": dump_input(media),
+                "media": media_payload,
             },
             read=False,
             upload=media is not None,
