@@ -1,6 +1,6 @@
 # aiotweetapi 异步 Python SDK 设计文档
 
-> 状态：待审批（Draft for Review）
+> 状态：已确认（Approved with Pagination Amendment）
 > 日期：2026-12-09
 > 基准契约：TweetAPI v2 OpenAPI 3.0.3（`https://tweetapi.com/openapi-v2.json`，v2.0.0，116 个接口）
 
@@ -198,12 +198,12 @@ class TweetAPIModel(BaseModel):
 
 ---
 
-### 5.6 异步分页辅助（设计决策）
+### 5.6 异步分页辅助（设计决策 + 用户翻页规则）
 
 在 `aiotweetapi.pagination` 提供两个核心异步生成器：
 
-- `async def paginate_pages(fetcher: Callable[[str | None], Awaitable[PageT]], *, max_pages: int | None = None) -> AsyncIterator[PageT]`
-- `async def paginate(fetcher: Callable[[str | None], Awaitable[ItemT_Page]], *, max_pages: int | None = None) -> AsyncIterator[ItemT]`
+- `async def paginate_pages(fetcher: Callable[[str | None], Awaitable[PageT]], *, max_pages: int | None = None, max_empty_pages: int = 1) -> AsyncIterator[PageT]`
+- `async def paginate(fetcher: Callable[[str | None], Awaitable[PageT]], *, max_pages: int | None = None, max_empty_pages: int = 1) -> AsyncIterator[ItemT]`
 
 **调用约定**：`paginate_pages` 与 `paginate` 统一以位置参数调用 `await fetcher(cursor)`（首轮传入 `None`）。因资源方法均为关键字参数，调用方通过 `lambda c: client.user.get_followers(user_id="...", cursor=c)` 传递（与官方 SDK 一致且保持 `mypy` 类型推导清晰）。
 
@@ -212,6 +212,14 @@ class TweetAPIModel(BaseModel):
 2. 若无 `pagination`，读取 `page.next_cursor`（如 `CommunitySearchResponse`、`XChatHistoryResponse`；若模型含 `has_more` 字段且为 `False`，则立即终止）。
 3. 否则读取 `page.cursor`（如 `DmConversationResponse`、`XChatConversationsResponse`；同样尊重 `has_more`）。
 4. `paginate()` 自动从 `page.data`（若不存在则按 `page.messages` / `page.conversations`）逐条 `yield` 元素。
+
+**空数据页与游标保护规则（用户明确要求）**：
+1. 当接口返回的数据列表为空（如 `data == []`、`messages == []`、`conversations == []`）但仍返回非空新游标时，累加连续空页计数 `consecutive_empty`。
+2. 默认 `max_empty_pages = 1`：当 `consecutive_empty <= max_empty_pages`（首次遇到空页且拿到新游标）时，使用新游标再请求一次；若下一次请求仍然为空（`consecutive_empty > max_empty_pages`），立即结束退出，不再继续翻页。
+3. 若重试后拿到非空数据，立即将 `consecutive_empty` 重置为 `0`，恢复正常翻页。
+4. 当 `max_empty_pages = 0` 时，遇到首个空页即立刻停止。
+5. 游标防死循环保护：无论当页是否为空，若返回的 `next_cursor` 为空或与当前请求游标相同（`next_cursor == cursor`），立即结束退出。
+6. `paginate_pages()` 产出每次实际拉取的响应页并在满足终止条件时停止；`paginate()` 仅产出非空条目并在同一终止条件处退出。
 
 ---
 
